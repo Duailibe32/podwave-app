@@ -15,7 +15,7 @@
 --   * Antes de alterar, cada definição original é guardada em
 --     app_security.finance_access_backup (para desfazer, se precisar).
 --
--- Pode rodar mais de uma vez: na segunda não há mais nada para trocar.
+-- Versão 3 (11/12/2026). Pode rodar mais de uma vez: na segunda não há mais nada para trocar.
 BEGIN;
 
 DO $$
@@ -70,15 +70,15 @@ BEGIN
     SELECT * FROM pg_policies
     WHERE schemaname = 'public'
       AND tablename NOT IN ('customer_profiles', 'store_settings')
-      AND (coalesce(qual, '') LIKE '%is_podwave_finance_owner()%' OR coalesce(with_check, '') LIKE '%is_podwave_finance_owner()%')
+      AND (coalesce(qual, '') ~ 'is_podwave_finance_owner\s*\(' OR coalesce(with_check, '') ~ 'is_podwave_finance_owner\s*\(')
   LOOP
     -- Regras no formato (SELECT fn()) voltam do Postgres como
     -- "( SELECT app_security.is_podwave_finance_owner() AS is_podwave_finance_owner)":
-    -- troca a chamada e também o apelido.
-    new_qual := replace(replace(p.qual, 'AS is_podwave_finance_owner)', 'AS can_access_podwave_finance)'),
-                        'is_podwave_finance_owner()', 'can_access_podwave_finance()');
-    new_check := replace(replace(p.with_check, 'AS is_podwave_finance_owner)', 'AS can_access_podwave_finance)'),
-                         'is_podwave_finance_owner()', 'can_access_podwave_finance()');
+    -- troca a chamada (com ou sem espaços) e também o apelido.
+    new_qual := regexp_replace(regexp_replace(p.qual, 'AS is_podwave_finance_owner\M', 'AS can_access_podwave_finance', 'g'),
+                               'is_podwave_finance_owner\s*\(\s*\)', 'can_access_podwave_finance()', 'g');
+    new_check := regexp_replace(regexp_replace(p.with_check, 'AS is_podwave_finance_owner\M', 'AS can_access_podwave_finance', 'g'),
+                                'is_podwave_finance_owner\s*\(\s*\)', 'can_access_podwave_finance()', 'g');
     SELECT string_agg(quote_ident(r), ', ') INTO role_list FROM unnest(p.roles) AS r;
 
     stmt := format('CREATE POLICY %I ON %I.%I AS %s FOR %s TO %s',
@@ -111,7 +111,7 @@ BEGIN
     JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname IN ('public', 'app_security')
       AND p.prokind = 'f'
-      AND p.prosrc LIKE '%is_podwave_finance_owner()%'
+      AND p.prosrc ~ 'is_podwave_finance_owner\s*\('
       AND p.proname NOT IN ('is_podwave_finance_owner', 'can_access_podwave_finance')
       AND p.proname NOT ILIKE '%profile%'
   LOOP
@@ -119,7 +119,7 @@ BEGIN
     INSERT INTO app_security.finance_access_backup(kind, object_name, original_definition)
     VALUES ('function', format('%I.%I', f.nspname, f.proname), def);
 
-    def := replace(def, 'is_podwave_finance_owner()', 'can_access_podwave_finance()');
+    def := regexp_replace(def, 'is_podwave_finance_owner\s*\(\s*\)', 'can_access_podwave_finance()', 'g');
     def := replace(def, 'restrito ao proprietário', 'restrito à administração');
     def := replace(def, 'restrita ao proprietário', 'restrita à administração');
     EXECUTE def;
@@ -135,18 +135,18 @@ DECLARE
   leftovers text;
 BEGIN
   SELECT string_agg(x, ', ') INTO leftovers FROM (
-    SELECT format('política %s.%s', tablename, policyname) AS x FROM pg_policies
+    SELECT format('política %s.%s [%s]', tablename, policyname, left(coalesce(qual, with_check), 200)) AS x FROM pg_policies
     WHERE schemaname = 'public' AND tablename NOT IN ('customer_profiles', 'store_settings')
-      AND (coalesce(qual, '') LIKE '%is_podwave_finance_owner()%' OR coalesce(with_check, '') LIKE '%is_podwave_finance_owner()%')
+      AND (coalesce(qual, '') ~ 'is_podwave_finance_owner\s*\(' OR coalesce(with_check, '') ~ 'is_podwave_finance_owner\s*\(')
     UNION ALL
     SELECT format('função %s.%s', n.nspname, p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname IN ('public', 'app_security') AND p.prokind = 'f'
-      AND p.prosrc LIKE '%is_podwave_finance_owner()%'
+      AND p.prosrc ~ 'is_podwave_finance_owner\s*\('
       AND p.proname NOT IN ('is_podwave_finance_owner', 'can_access_podwave_finance')
       AND p.proname NOT ILIKE '%profile%'
   ) s;
   IF leftovers IS NOT NULL THEN
-    RAISE EXCEPTION 'Ainda restrito à proprietária: %. Nada foi alterado.', leftovers;
+    RAISE EXCEPTION '[v3] Ainda restrito à proprietária: %. Nada foi alterado.', leftovers;
   END IF;
 END $$;
 
