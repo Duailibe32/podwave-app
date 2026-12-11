@@ -79,10 +79,10 @@ export function BusinessAuditSection() {
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#8423DA]/20 pb-4">
           <div className="space-y-1">
             <h2 className="font-heading text-xl sm:text-2xl font-black text-white tracking-tight">
-              Auditoria completa do proprietário
+              Auditoria completa da loja
             </h2>
             <p className="text-xs sm:text-sm text-[#C4C6D8] max-w-3xl leading-relaxed">
-              Operações confirmadas no banco, com responsável e valores antes e depois. Consulta restrita à permissão financeira do proprietário. O histórico começa na instalação desta atualização.
+              Operações confirmadas no banco, com responsável e valores antes e depois. Consulta restrita à administração da loja. O histórico começa na instalação desta atualização.
             </p>
           </div>
           <button
