@@ -481,3 +481,73 @@ html.light :is(button, a, input, select, textarea, summary):focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .flavor-detail-option { transition: none; }
 }
+
+/* ===================== Temas sazonais ===================== */
+.pw-snowfall {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.pw-snowflake {
+  position: absolute;
+  top: -5vh;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
+  animation-name: pw-snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.pw-snowflake--glyph {
+  background: none;
+  box-shadow: none;
+  color: rgba(255, 255, 255, 0.75);
+  line-height: 1;
+  text-shadow: 0 0 6px rgba(186, 230, 253, 0.8);
+}
+
+@keyframes pw-snow-fall {
+  0% { transform: translate3d(0, -5vh, 0); opacity: 0; }
+  10% { opacity: 1; }
+  50% { transform: translate3d(var(--pw-drift, 16px), 50vh, 0); }
+  90% { opacity: 0.9; }
+  100% { transform: translate3d(0, 110vh, 0); opacity: 0; }
+}
+
+/* No celular, menos flocos para não pesar nem atrapalhar a leitura. */
+@media (max-width: 640px) {
+  .pw-snowflake:nth-child(n + 14) { display: none; }
+}
+
+.pw-lights {
+  display: flex;
+  justify-content: space-between;
+  height: 10px;
+  padding: 0 6px;
+  background: linear-gradient(to bottom, rgba(15, 23, 42, 0.9) 1px, transparent 1px);
+}
+
+.pw-bulb {
+  width: 6px;
+  height: 9px;
+  margin-top: 1px;
+  border-radius: 0 0 9999px 9999px;
+  background: var(--pw-bulb);
+  box-shadow: 0 0 8px var(--pw-bulb);
+  animation: pw-twinkle 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes pw-twinkle {
+  from { opacity: 1; }
+  to { opacity: 0.35; box-shadow: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pw-snowfall { display: none; }
+  .pw-bulb { animation: none; }
+}

@@ -1,6 +1,8 @@
 // Local PostgreSQL + service mocks only; never connects to Supabase.
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {PGlite}=require('@electric-sql/pglite'),{transformSync}=require('esbuild');
+
+const seasonalThemes=(()=>{const m={exports:{}};require('node:vm').runInNewContext(require('esbuild').transformSync(require('node:fs').readFileSync('src/utils/seasonalThemes.ts','utf8'),{loader:'ts',format:'cjs'}).code,{module:m,exports:m.exports});return m.exports;})();
 (async()=>{
   const db=new PGlite();
   const a='11111111-1111-4111-8111-111111111111',b='22222222-2222-4222-8222-222222222222',admin='33333333-3333-4333-8333-333333333333';
@@ -46,7 +48,7 @@ const {PGlite}=require('@electric-sql/pglite'),{transformSync}=require('esbuild'
   await assert.rejects(db.query('SELECT cleanup_cancelled_orders(-1)'),e=>e.code==='22023');
   await db.close();
   let source=fs.readFileSync('src/services/supabase.ts','utf8').replace(/\r\n/g,'\n').replace(/export function getSupabaseClient\(\): SupabaseClient \| null \{[\s\S]*?\n\}/,'export function getSupabaseClient(){return globalThis.__client;}');
-  function api(client){const module={exports:{}};vm.runInNewContext(transformSync(source,{loader:'ts',format:'cjs',define:{'import.meta.env':'{}'}}).code,{module,exports:module.exports,crypto:require('node:crypto').webcrypto,console,require:n=>n==='../utils/publicSupabaseConfig'?{}:require(n),__client:client});return module.exports;}
+  function api(client){const module={exports:{}};vm.runInNewContext(transformSync(source,{loader:'ts',format:'cjs',define:{'import.meta.env':'{}'}}).code,{module,exports:module.exports,crypto:require('node:crypto').webcrypto,console,require:n=>n==='../utils/publicSupabaseConfig'?{}:n==='../utils/seasonalThemes'?seasonalThemes:require(n),__client:client});return module.exports;}
   const sale={id:'sale',stockManaged:true,items:[{flavorId:'f',quantity:2}]};
   for(const code of ['23514','42501','PGRST202','42883']){
     const service=api({rpc:async()=>({data:null,error:{code,message:'denied'}}),from(){throw Error('Unsafe direct write attempted');}});

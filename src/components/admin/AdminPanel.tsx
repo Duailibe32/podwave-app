@@ -1,4 +1,5 @@
 import { acceptedImageTypes, readCatalogImage } from '../../utils/imageUpload';
+import { SeasonalThemeSettings } from './SeasonalThemeSettings';
 import { useOrderNotifications } from '../../context/OrderNotificationsContext';
 import React, { useState } from 'react';
 import { useCatalog } from '../../context/CatalogContext';
@@ -2412,6 +2413,8 @@ export const AdminPanel: React.FC = () => {
                 Ajuste os dados da loja e suas informações de contato.
               </p>
             </div>
+
+            <SeasonalThemeSettings />
 
 
             <form

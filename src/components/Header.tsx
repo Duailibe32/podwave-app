@@ -3,6 +3,7 @@ import { useCatalog } from '../context/CatalogContext';
 import { Search, ShieldCheck, Menu, X, ArrowLeft, Sparkles, ShoppingBag, User, Crown } from 'lucide-react';
 import { TopCarouselBar } from './TopCarouselBar';
 import { PWAInstallButton } from './PWAInstallButton';
+import { SeasonalLogoHat } from './SeasonalDecorations';
 import { scrollToSectionById, scrollToTop } from '../utils/anchorNavigation';
 
 export const Header: React.FC = () => {
@@ -90,6 +91,7 @@ export const Header: React.FC = () => {
                   className="h-full w-full object-contain filter drop-shadow-[0_2px_8px_rgba(0,223,255,0.4)]"
                   referrerPolicy="no-referrer"
                 />
+                <SeasonalLogoHat />
               </div>
               <div className="hidden sm:flex flex-col text-left">
                 <span className="font-heading text-xl font-extrabold tracking-tight bg-gradient-to-r from-white via-[#00DFFF] to-[#E53CF3] bg-clip-text text-transparent">

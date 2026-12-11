@@ -18,6 +18,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { DeferredOverlay } from './components/DeferredOverlay';
 import { OrderNotificationsProvider } from './context/OrderNotificationsContext';
+import { SeasonalStrip, SeasonalThemeRoot, Snowfall } from './components/SeasonalDecorations';
 
 const ProductDetailModal = lazy(() => import('./components/ProductDetailModal').then(module => ({ default: module.ProductDetailModal })));
 const CheckoutDrawer = lazy(() => import('./components/CheckoutDrawer').then(module => ({ default: module.CheckoutDrawer })));
@@ -36,7 +37,9 @@ const AppContent: React.FC = () => {
 
   return (
     <div className={`min-h-screen flex flex-col bg-[#080811] text-white ${currentView === 'catalog' ? 'storefront-layout' : ''}`}>
+      <SeasonalThemeRoot />
       <Header />
+      {currentView === 'catalog' && <SeasonalStrip />}
       {currentView === 'catalog' && <FlashSaleBanner />}
 
       <main className="flex-grow">
@@ -68,6 +71,7 @@ const AppContent: React.FC = () => {
       <DeferredOverlay component={AuthModal} active={isAuthModalOpen} label="Acesso à conta" onClose={closeAuthModal} />
       <DeferredOverlay component={CustomerProfileModal} active={isProfileModalOpen} label="Minha conta" onClose={closeProfileModal} />
       <DeferredOverlay component={OrderTicketModal} active={!!activeOrderTicket} label="Ticket digital" onClose={closeOrderTicket} />
+      {currentView === 'catalog' && <Snowfall />}
       <ToastContainer />
     </div>
   );
