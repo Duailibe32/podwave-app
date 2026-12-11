@@ -60,7 +60,7 @@ const send=compile(submit+'\nmodule.exports=submitOrderViaWhatsapp;',{
  const save=compile(writer,{getSupabaseClient:()=>({from:table=>{assert.equal(table,'store_settings');return {upsert:async data=>{payload=data;return {error:null}}}}})}).savePromotionsConfigToSupabase;
  assert.equal((await save({flashSale:sale},[{id:'keep'}])).success,true);assert.equal(payload.id,'promotions_config');const decoded=JSON.parse(payload.legal_notice);assert.deepEqual(decoded.progressiveDiscountConfig.flashSale,sale);assert.equal(decoded.complementaryAddons[0].id,'keep');
  const normalized=service.replace(/\r\n/g,'\n');const mapping=normalized.slice(normalized.indexOf('    const settingsRows ='),normalized.indexOf('    return {\n      data:',normalized.indexOf('    const settingsRows =')));
- const loaded=compile(mapping+'\nmodule.exports=mappedSettings;', {settingsRes:{data:[{id:'main',progressive_discount_config:{flashSale:{...sale,enabled:false}}},payload]}});
+ const loaded=compile(mapping+'\nmodule.exports=mappedSettings;', {...compile(fs.readFileSync('src/utils/seasonalThemes.ts','utf8')),settingsRes:{data:[{id:'main',progressive_discount_config:{flashSale:{...sale,enabled:false}}},payload]}});
  assert.equal(loaded.progressiveDiscountConfig.flashSale.enabled,true,'Dedicated promotions row takes precedence over stale legacy columns');
  // Actual hook schedules boundary changes, not a provider-wide per-second interval.
  now=Date.parse(sale.startsAt)+1000;let cleanup,revision=0;const timers=[],listeners=new Map();

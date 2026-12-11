@@ -17,6 +17,7 @@ const tests=[
   'test-flash-sale',
   'test-private-coupons',
   'test-install-prompt-and-analytics',
+  'test-seasonal-theme',
 ];
 for(const name of tests){
   const result=spawnSync(process.execPath,[`scripts/${name}.cjs`],{stdio:'inherit'});

@@ -1,4 +1,5 @@
 import { isPublicSupabaseConfig } from '../utils/publicSupabaseConfig';
+import { SEASONAL_THEME_ROW_ID, normalizeSeasonalTheme, parseSeasonalThemeJson, type SeasonalThemeConfig } from '../utils/seasonalThemes';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import {
   Brand,
@@ -340,9 +341,10 @@ export async function fetchCatalogFromSupabase(): Promise<SupabaseCatalogResult 
       : [];
     const settingsData =
       settingsRows.find((r: any) => r.id === 'main') ||
-      settingsRows.find((r: any) => r.id !== 'promotions_config') ||
+      settingsRows.find((r: any) => r.id !== 'promotions_config' && r.id !== SEASONAL_THEME_ROW_ID) ||
       null;
     const promotionsRow = settingsRows.find((r: any) => r.id === 'promotions_config') || null;
+    const themeRow = settingsRows.find((r: any) => r.id === SEASONAL_THEME_ROW_ID) || null;
 
     let parsedPromotions: {
       progressiveDiscountConfig?: ProgressiveDiscountConfig;
@@ -362,7 +364,7 @@ export async function fetchCatalogFromSupabase(): Promise<SupabaseCatalogResult 
     }
 
     let mappedSettings: StoreSettings | undefined;
-    if (settingsData || promotionsRow) {
+    if (settingsData || promotionsRow || themeRow) {
       mappedSettings = {
         storeName: settingsData?.store_name || 'PodWave Catálogo',
         supportEmail: settingsData?.support_email || '',
@@ -379,6 +381,7 @@ export async function fetchCatalogFromSupabase(): Promise<SupabaseCatalogResult 
           parsedPromotions.complementaryAddons ||
           (settingsData as any)?.complementary_addons ||
           undefined,
+        seasonalTheme: parseSeasonalThemeJson(themeRow?.legal_notice),
       };
     }
 
@@ -615,6 +618,39 @@ export async function syncCatalogToSupabase(
     return {
       success: false,
       message: err instanceof Error ? err.message : 'Falha na sincronização.',
+    };
+  }
+}
+
+/**
+ * Salva o tema sazonal da vitrine (ex.: Natal) na linha "theme_config" de store_settings.
+ */
+export async function saveSeasonalThemeToSupabase(
+  config: SeasonalThemeConfig
+): Promise<{ success: boolean; error?: string }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return { success: false, error: 'Cliente Supabase não configurado.' };
+  }
+
+  try {
+    const { error } = await client.from('store_settings').upsert({
+      id: SEASONAL_THEME_ROW_ID,
+      store_name: 'SEASONAL_THEME',
+      support_email: '',
+      support_phone: '',
+      whatsapp_number: '',
+      legal_notice: JSON.stringify(normalizeSeasonalTheme(config)),
+      updated_at: new Date().toISOString(),
+    });
+    if (error) {
+      return { success: false, error: error.message };
+    }
+    return { success: true };
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : String(err),
     };
   }
 }

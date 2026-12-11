@@ -53,6 +53,11 @@ const { PGlite } = require('@electric-sql/pglite');
       vm.runInNewContext(transformSync(fs.readFileSync('src/utils/publicSupabaseConfig.ts','utf8'),{loader:'ts',format:'cjs'}).code,{module:m,exports:m.exports,URL,atob});
       return m.exports;
     }
+    if (name === '../utils/seasonalThemes') {
+      const m = {exports:{}};
+      vm.runInNewContext(transformSync(fs.readFileSync('src/utils/seasonalThemes.ts','utf8'),{loader:'ts',format:'cjs'}).code,{module:m,exports:m.exports});
+      return m.exports;
+    }
     return require(name);
   }, console, crypto:require('node:crypto').webcrypto, __testClient: client });
   const api = module.exports;

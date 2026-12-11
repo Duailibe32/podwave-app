@@ -1,3 +1,4 @@
+import type { SeasonalThemeConfig } from '../utils/seasonalThemes';
 export type AvailabilityStatus = 'disponivel' | 'ultimas_unidades' | 'esgotado' | 'nao_informado';
 
 export interface VariantAvailabilityInfo {
@@ -171,6 +172,7 @@ export interface StoreSettings {
   imageStorageConfig?: ImageStorageConfig; // Configuração personalizável de cache e armazenamento de imagens
   progressiveDiscountConfig?: ProgressiveDiscountConfig; // Configuração editável de Desconto Progressivo • Leve Mais, Pague Menos
   complementaryAddons?: ComplementaryAddonItem[]; // Configuração editável de Compre Junto • Acessórios Recomendados
+  seasonalTheme?: SeasonalThemeConfig; // Tema sazonal da vitrine (ex.: Natal)
 }
 
 export interface CartItem {

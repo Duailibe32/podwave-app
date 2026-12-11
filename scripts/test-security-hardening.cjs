@@ -2,6 +2,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const {transformSync} = require('esbuild');
+
+const seasonalThemes=(()=>{const m={exports:{}};require('node:vm').runInNewContext(require('esbuild').transformSync(require('node:fs').readFileSync('src/utils/seasonalThemes.ts','utf8'),{loader:'ts',format:'cjs'}).code,{module:m,exports:m.exports});return m.exports;})();
 const {PGlite} = require('@electric-sql/pglite');
 function compile(path, extra = {}, env = {}) {
   const module = {exports:{}};
@@ -48,7 +50,7 @@ function compile(path, extra = {}, env = {}) {
   const store=new Map([['podwave_supabase_url','https://example.test'],['podwave_supabase_anon_key',jwt('anon')]]);
   const api=compile('src/services/supabase.ts',{
     window:{},localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
-    require:name=>name==='../utils/publicSupabaseConfig'?config:name==='@supabase/supabase-js'?{createClient:()=>{created++;return client;}}:require(name),
+    require:name=>name==='../utils/publicSupabaseConfig'?config:name==='../utils/seasonalThemes'?seasonalThemes:name==='@supabase/supabase-js'?{createClient:()=>{created++;return client;}}:require(name),
   });
   assert.equal(api.getSupabaseClient(),client); assert.equal(api.getSupabaseClient(),client);assert.equal(created,1);
   assert.equal(api.saveSupabaseCredentials('https://example.test',jwt('service_role')),false);
