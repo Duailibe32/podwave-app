@@ -14,7 +14,7 @@ const syncLabel = (value?: string) => value==='synced' ? 'Confirmado no banco' :
 const pageSize=15;
 
 export function CustomerFinancialSection() {
-  const {isOwner,manualSales,manualCommitments,isLoadingBusinessData,fetchBusinessData}=useCatalog();
+  const {isAdmin,manualSales,manualCommitments,isLoadingBusinessData,fetchBusinessData}=useCatalog();
   const [search,setSearch]=useState('');
   const [onlyPending,setOnlyPending]=useState(false);
   const [page,setPage]=useState(0);
@@ -22,7 +22,7 @@ export function CustomerFinancialSection() {
   const [tab,setTab]=useState<'records'|'payments'>('records');
   const [detailPage,setDetailPage]=useState(0);
   const [refreshError,setRefreshError]=useState('');
-  const files=useMemo(() => isOwner ? buildCustomerFinancialFiles(manualSales,manualCommitments) : [],[isOwner,manualSales,manualCommitments]);
+  const files=useMemo(() => isAdmin ? buildCustomerFinancialFiles(manualSales,manualCommitments) : [],[isAdmin,manualSales,manualCommitments]);
   const filtered=useMemo(() => {
     const nameQuery=normalizeCustomerName(search);
     const contactQuery=search.replace(/\D/g,'');
@@ -30,7 +30,7 @@ export function CustomerFinancialSection() {
   },[files,search,onlyPending]);
   const selected=files.find(file => file.key===selectedKey);
   const payments=selected?.records.flatMap(record => record.payments.map(payment => ({...payment,record}))).sort((a,b) => financialRecordTime(b.date)-financialRecordTime(a.date) || a.key.localeCompare(b.key)) || [];
-  if (!isOwner) return <p className="text-sm text-gray-400">A ficha financeira é restrita ao proprietário.</p>;
+  if (!isAdmin) return <p className="text-sm text-gray-400">A ficha financeira é restrita à administração da loja.</p>;
   const button='rounded-xl border border-white/15 px-3 py-2 text-sm disabled:opacity-40';
   const currentPage=Math.min(page,Math.max(0,Math.ceil(filtered.length/pageSize)-1));
   const detailTotal=tab==='records' ? selected?.records.length || 0 : payments.length;

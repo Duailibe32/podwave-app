@@ -1064,6 +1064,39 @@ export interface OrdersDashboardKPIs {
   faturamentoPago: number;
 }
 
+/**
+ * Situação de pagamento de um pedido, usada pelos cards e pelo filtro da Central de Pedidos.
+ * Quando o pedido já virou venda no fluxo de caixa, vale o que está na venda (é onde o
+ * recebimento é lançado); senão, vale o status gravado no próprio pedido.
+ */
+export function resolveOrderPayment(
+  order: CustomerOrderHistoryItem,
+  manualSales: ManualSaleEntry[] = []
+): { status: CatalogOrderPaymentStatus; paidCents: number; pendingCents: number } {
+  const linkedSale = findExistingFinancialSaleForOrder(order, manualSales);
+  const totalCents = Math.round((Number(order.total) || 0) * 100);
+
+  let paidCents = 0;
+  let status: CatalogOrderPaymentStatus = order.paymentStatus || 'pendente';
+
+  if (linkedSale) {
+    paidCents = Math.min(
+      totalCents,
+      Math.max(0, Math.round((Number(linkedSale.amountReceived) || 0) * 100))
+    );
+    status = linkedSale.paymentStatus;
+  } else if (status === 'pago') {
+    paidCents = totalCents;
+  } else if (status === 'parcial') {
+    paidCents = Math.min(
+      totalCents,
+      Math.max(0, Math.round((Number(order.amountPaid) || 0) * 100))
+    );
+  }
+
+  return { status, paidCents, pendingCents: Math.max(0, totalCents - paidCents) };
+}
+
 export function calculateOrdersDashboardKPIs(
   orders: CustomerOrderHistoryItem[],
   manualSales: ManualSaleEntry[] = []
@@ -1108,31 +1141,11 @@ export function calculateOrdersDashboardKPIs(
 
     if (order.status === 'cancelado') continue;
 
-    const linkedSale = findExistingFinancialSaleForOrder(order, manualSales);
-    const totalCents = Math.round((Number(order.total) || 0) * 100);
-
-    let paidCents = 0;
-    let payStatus: CatalogOrderPaymentStatus = order.paymentStatus || 'pendente';
-
-    if (linkedSale) {
-      paidCents = Math.min(
-        totalCents,
-        Math.max(0, Math.round((Number(linkedSale.amountReceived) || 0) * 100))
-      );
-      payStatus = linkedSale.paymentStatus;
-    } else if (payStatus === 'pago') {
-      paidCents = totalCents;
-    } else if (payStatus === 'parcial') {
-      paidCents = Math.min(
-        totalCents,
-        Math.max(0, Math.round((Number(order.amountPaid) || 0) * 100))
-      );
-    }
-
-    const pendingCents = Math.max(0, totalCents - paidCents);
+    const { status: payStatus, paidCents, pendingCents } = resolveOrderPayment(order, manualSales);
     faturamentoPagoCents += paidCents;
 
-    if (payStatus !== 'pago' || pendingCents > 0) {
+    // Estornado não é valor a receber: o dinheiro já foi devolvido.
+    if (payStatus !== 'estornado' && (payStatus !== 'pago' || pendingCents > 0)) {
       pagamentoPendenteCount += 1;
       pagamentoPendenteTotalCents += pendingCents;
     }

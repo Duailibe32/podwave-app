@@ -223,6 +223,18 @@ const kpisWithBoth = orderCenterMod.calculateOrdersDashboardKPIs(
 assert.equal(kpisWithBoth.faturamentoPago, 120, 'Must not double-count paid order that is also in manualSales, nor count unpaid order');
 assert.equal(kpisWithBoth.pagamentoPendenteCount, 1);
 
+// Cards e filtro usam a mesma regra: pedido marcado "pendente" mas já quitado no fluxo de caixa é pago.
+const stalePendingOrder = { ...order, paymentStatus: 'pendente' };
+assert.equal(orderCenterMod.resolveOrderPayment(stalePendingOrder, [paidSale]).status, 'pago');
+assert.equal(orderCenterMod.resolveOrderPayment(stalePendingOrder, []).status, 'pendente', 'without finance access the order status is the fallback');
+assert.equal(orderCenterMod.calculateOrdersDashboardKPIs([stalePendingOrder], [paidSale]).pagamentoPendenteCount, 0);
+// Estorno não é valor a receber.
+const refunded = orderCenterMod.calculateOrdersDashboardKPIs([{ ...unpaidOrder, paymentStatus: 'estornado' }], []);
+assert.equal(refunded.pagamentoPendenteCount, 0);
+assert.equal(refunded.pagamentoPendenteTotal, 0);
+const ordersTab = fs.readFileSync('src/components/admin/OrdersCenterTab.tsx', 'utf8');
+assert.match(ordersTab, /const effectivePayStatus = resolveOrderPayment\(ord, manualSales\)\.status;/, 'list filter follows the cards');
+
 // 14. WhatsApp notification message only mentions loyalty stamp when loyaltyStampGranted === true
 const msgWithoutStamp = orderCenterMod.formatWhatsappOrderMessage(
   { ...order, loyaltyStampGranted: false },

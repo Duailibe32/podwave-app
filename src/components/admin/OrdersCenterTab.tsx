@@ -14,6 +14,7 @@ import {
   WHATSAPP_TEMPLATE_VARIABLES,
   buildWhatsappConversationUrl,
   calculateOrdersDashboardKPIs,
+  resolveOrderPayment,
   evaluateOrderLoyalty,
   filterOrdersByPeriod,
   findExistingFinancialSaleForOrder,
@@ -188,7 +189,8 @@ export const OrdersCenterTab: React.FC<OrdersCenterTabProps> = ({
     const q = searchQuery.trim().toLowerCase();
     return periodFilteredOrders.filter((ord) => {
       if (statusFilter !== 'all' && ord.status !== statusFilter) return false;
-      const effectivePayStatus = ord.paymentStatus || 'pendente';
+      // Mesma regra dos cards: se o pedido já virou venda no fluxo de caixa, vale a venda.
+      const effectivePayStatus = resolveOrderPayment(ord, manualSales).status;
       if (paymentFilter !== 'all' && effectivePayStatus !== paymentFilter)
         return false;
 
@@ -205,7 +207,7 @@ export const OrdersCenterTab: React.FC<OrdersCenterTabProps> = ({
       }
       return true;
     });
-  }, [periodFilteredOrders, statusFilter, paymentFilter, searchQuery]);
+  }, [periodFilteredOrders, statusFilter, paymentFilter, searchQuery, manualSales]);
 
   const selectedOrder = useMemo(
     () =>

@@ -5,7 +5,7 @@ import {listServiceNotes,createServiceNote,updateServiceNote,CustomerServiceNote
 
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
 export function CustomerServiceHistory({customer}:{customer:CustomerFinancialFile}) {
-  const {isOwner}=useCatalog();
+  const {isAdmin}=useCatalog();
   const [notes,setNotes]=useState<CustomerServiceNote[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false);
   const [body,setBody]=useState(''),[reason,setReason]=useState(''),[date,setDate]=useState(today),[source,setSource]=useState('');
   const [editing,setEditing]=useState<CustomerServiceNote | null>(null),[voiding,setVoiding]=useState(false),[reload,setReload]=useState(0);
@@ -18,12 +18,12 @@ export function CustomerServiceHistory({customer}:{customer:CustomerFinancialFil
     // A list refresh must preserve the unsaved form and its retry identifier.
     // The parent keys this component by customer, so changing customers remounts it.
     if(!requestId.current)requestId.current=crypto.randomUUID();
-    if(!isOwner)return;
+    if(!isAdmin)return;
     setLoading(true);
     void listServiceNotes(customer.records).then(rows=>{if(generation.current===version)setNotes(rows);}).catch(e=>{if(generation.current===version)setError(e.message);}).finally(()=>{if(generation.current===version)setLoading(false);});
     return ()=>{generation.current++;};
-  },[isOwner,customer.key,signature,reload]);
-  if(!isOwner)return null;
+  },[isAdmin,customer.key,signature,reload]);
+  if(!isAdmin)return null;
   const confirmed=customer.records.filter(r=>r.syncStatus==='synced');
   const save=async(e:React.FormEvent)=>{
     e.preventDefault();if(busy || loading)return;
