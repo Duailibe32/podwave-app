@@ -70,10 +70,15 @@ BEGIN
     SELECT * FROM pg_policies
     WHERE schemaname = 'public'
       AND tablename NOT IN ('customer_profiles', 'store_settings')
-      AND (coalesce(qual, '') LIKE '%is_podwave_finance_owner%' OR coalesce(with_check, '') LIKE '%is_podwave_finance_owner%')
+      AND (coalesce(qual, '') LIKE '%is_podwave_finance_owner()%' OR coalesce(with_check, '') LIKE '%is_podwave_finance_owner()%')
   LOOP
-    new_qual := replace(p.qual, 'is_podwave_finance_owner()', 'can_access_podwave_finance()');
-    new_check := replace(p.with_check, 'is_podwave_finance_owner()', 'can_access_podwave_finance()');
+    -- Regras no formato (SELECT fn()) voltam do Postgres como
+    -- "( SELECT app_security.is_podwave_finance_owner() AS is_podwave_finance_owner)":
+    -- troca a chamada e também o apelido.
+    new_qual := replace(replace(p.qual, 'AS is_podwave_finance_owner)', 'AS can_access_podwave_finance)'),
+                        'is_podwave_finance_owner()', 'can_access_podwave_finance()');
+    new_check := replace(replace(p.with_check, 'AS is_podwave_finance_owner)', 'AS can_access_podwave_finance)'),
+                         'is_podwave_finance_owner()', 'can_access_podwave_finance()');
     SELECT string_agg(quote_ident(r), ', ') INTO role_list FROM unnest(p.roles) AS r;
 
     stmt := format('CREATE POLICY %I ON %I.%I AS %s FOR %s TO %s',
@@ -106,7 +111,7 @@ BEGIN
     JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname IN ('public', 'app_security')
       AND p.prokind = 'f'
-      AND p.prosrc LIKE '%is_podwave_finance_owner%'
+      AND p.prosrc LIKE '%is_podwave_finance_owner()%'
       AND p.proname NOT IN ('is_podwave_finance_owner', 'can_access_podwave_finance')
       AND p.proname NOT ILIKE '%profile%'
   LOOP
@@ -132,11 +137,11 @@ BEGIN
   SELECT string_agg(x, ', ') INTO leftovers FROM (
     SELECT format('política %s.%s', tablename, policyname) AS x FROM pg_policies
     WHERE schemaname = 'public' AND tablename NOT IN ('customer_profiles', 'store_settings')
-      AND (coalesce(qual, '') LIKE '%is_podwave_finance_owner%' OR coalesce(with_check, '') LIKE '%is_podwave_finance_owner%')
+      AND (coalesce(qual, '') LIKE '%is_podwave_finance_owner()%' OR coalesce(with_check, '') LIKE '%is_podwave_finance_owner()%')
     UNION ALL
     SELECT format('função %s.%s', n.nspname, p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname IN ('public', 'app_security') AND p.prokind = 'f'
-      AND p.prosrc LIKE '%is_podwave_finance_owner%'
+      AND p.prosrc LIKE '%is_podwave_finance_owner()%'
       AND p.proname NOT IN ('is_podwave_finance_owner', 'can_access_podwave_finance')
       AND p.proname NOT ILIKE '%profile%'
   ) s;

@@ -11,6 +11,8 @@ const FIXTURE = `
   CREATE SCHEMA app_security; GRANT USAGE ON SCHEMA app_security TO authenticated, anon;
   CREATE FUNCTION public.current_role_name() RETURNS text LANGUAGE sql STABLE AS
     $$ SELECT nullif(current_setting('request.test_role', true), '') $$;
+  CREATE FUNCTION public.current_user_id() RETURNS text LANGUAGE sql STABLE AS
+    $$ SELECT nullif(current_setting('request.test_user', true), '') $$;
   CREATE FUNCTION app_security.is_podwave_finance_owner() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS
     $$ SELECT public.current_role_name() = 'owner' $$;
   CREATE FUNCTION public.is_admin() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS
@@ -28,6 +30,15 @@ const FIXTURE = `
     USING (app_security.is_podwave_finance_owner()) WITH CHECK (app_security.is_podwave_finance_owner());
   CREATE POLICY "Owner read cash" ON cash_movements FOR SELECT TO authenticated
     USING (COALESCE(app_security.is_podwave_finance_owner(), false));
+  -- Formato usado em customer_orders/audit_logs na produção: (SELECT fn()).
+  CREATE TABLE public.customer_orders (id text PRIMARY KEY, user_id text);
+  INSERT INTO customer_orders VALUES ('o1', 'u1'), ('o2', 'u2');
+  ALTER TABLE customer_orders ENABLE ROW LEVEL SECURITY;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON customer_orders TO authenticated;
+  CREATE POLICY "PodWave orders: read own or owner" ON customer_orders FOR SELECT TO authenticated
+    USING (user_id = public.current_user_id() OR (SELECT app_security.is_podwave_finance_owner()));
+  CREATE POLICY "PodWave orders: update owner" ON customer_orders FOR UPDATE TO authenticated
+    USING ((SELECT app_security.is_podwave_finance_owner())) WITH CHECK ((SELECT app_security.is_podwave_finance_owner()));
   CREATE POLICY "Owner edits roles" ON customer_profiles FOR UPDATE TO authenticated
     USING (app_security.is_podwave_finance_owner()) WITH CHECK (app_security.is_podwave_finance_owner());
   CREATE POLICY "Everyone reads profiles" ON customer_profiles FOR SELECT TO authenticated USING (true);
@@ -76,6 +87,16 @@ async function main() {
     await assert.rejects(as('customer', `SELECT save_sale_with_stock('s3', 1)`), /restrito à administração/);
     await assert.rejects(as('', `SELECT save_sale_with_stock('s3', 1)`), /restrito à administração/);
 
+    // Pedidos: admin vê e atualiza todos; cliente segue vendo só os próprios.
+    await db.exec(`SET request.test_user = 'u1'`);
+    assert.deepEqual(await ids('customer', 'customer_orders'), ['o1']);
+    await db.exec(`SET request.test_user = ''`);
+    assert.deepEqual(await ids('admin', 'customer_orders'), ['o1', 'o2']);
+    assert.equal((await as('admin', `UPDATE customer_orders SET user_id = user_id WHERE id = 'o2' RETURNING id`)).length, 1);
+    assert.deepEqual(await as('customer', `UPDATE customer_orders SET user_id = user_id WHERE id = 'o2' RETURNING id`), []);
+    const orderQual = (await db.query(`SELECT string_agg(coalesce(qual,'') || coalesce(with_check,''), ' ') AS q FROM pg_policies WHERE tablename = 'customer_orders'`)).rows[0].q;
+    assert.doesNotMatch(orderQual, /is_podwave_finance_owner/, 'call and alias both replaced');
+
     // Cargos continuam só com a proprietária.
     const roleUpdate = (who) => as(who, `UPDATE customer_profiles SET role = 'admin' WHERE id = 'u1' RETURNING id`);
     assert.deepEqual(await roleUpdate('admin'), [], 'admins still cannot change roles');
@@ -85,7 +106,7 @@ async function main() {
 
     // Backup guarda as definições originais (uma vez só, mesmo rodando duas vezes).
     const backup = (await db.query(`SELECT kind, object_name FROM app_security.finance_access_backup ORDER BY id`)).rows;
-    assert.equal(backup.filter((r) => r.kind === 'policy').length, 2);
+    assert.equal(backup.filter((r) => r.kind === 'policy').length, 4);
     assert.equal(backup.filter((r) => r.kind === 'function').length, 1);
     assert.ok(backup.every((r) => !/customer_profiles|profile/.test(r.object_name)));
   } finally {
